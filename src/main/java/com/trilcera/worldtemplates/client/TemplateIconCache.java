@@ -1,5 +1,6 @@
 package com.trilcera.worldtemplates.client;
 
+import com.trilcera.worldtemplates.common.TemplateInstaller;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;

@@ -2,20 +2,16 @@ package com.trilcera.worldtemplates.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtIo;
+import com.trilcera.worldtemplates.common.LevelDatEditor;
+import com.trilcera.worldtemplates.common.TemplateInstaller;
+import com.trilcera.worldtemplates.common.WorldCloner;
 import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
-import java.security.SecureRandom;
-import java.util.Comparator;
-import java.util.stream.Stream;
 
 /**
  * Clones the installed Trilcera template into a fresh world under saves/.
@@ -25,10 +21,7 @@ public final class WorldTemplateCloner {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     /** Marker file written into each generated world (LonKraft parity). */
-    public static final String GENERATED_MARKER = "trilcera-template.generated";
-
-    private static final SecureRandom SEED_RANDOM = new SecureRandom();
-    private static long lastGeneratedSeed;
+    public static final String GENERATED_MARKER = WorldCloner.GENERATED_MARKER;
 
     private WorldTemplateCloner() {
     }
@@ -57,22 +50,8 @@ public final class WorldTemplateCloner {
         deleteRecursively(staging);
 
         try {
-            copyOverworldOnly(templateRoot, staging);
-
-            long seed = generateFreshSeed();
-
-            deleteRecursively(staging.resolve("playerdata"));
-            deleteRecursively(staging.resolve("advancements"));
-            deleteRecursively(staging.resolve("stats"));
-
-            stripPlayerFromLevelDat(staging.resolve("level.dat"), seed, gameMode);
-            Path oldDat = staging.resolve("level.dat_old");
-            if (Files.isRegularFile(oldDat)) {
-                stripPlayerFromLevelDat(oldDat, seed, gameMode);
-            }
-
-            Files.writeString(staging.resolve(GENERATED_MARKER), Long.toString(seed),
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            long seed = WorldCloner.newSeed();
+            WorldCloner.cloneTemplate(templateRoot, staging, seed, toMode(gameMode));
 
             // Guarantee the world's icon.png AS 64x64 (vanilla requirement: the
             // world list throws "Icon must be 64x64" for any other size). Vanilla
@@ -111,15 +90,6 @@ public final class WorldTemplateCloner {
         }
     }
 
-    private static synchronized long generateFreshSeed() {
-        long seed = SEED_RANDOM.nextLong();
-        while (seed == 0L || seed == lastGeneratedSeed) {
-            seed = SEED_RANDOM.nextLong();
-        }
-        lastGeneratedSeed = seed;
-        return seed;
-    }
-
     private static String findAvailableWorldId(Path savesDir, String baseName) {
         if (baseName == null || baseName.isBlank()) {
             baseName = "Trilcera";
@@ -134,74 +104,14 @@ public final class WorldTemplateCloner {
         return baseName + " " + counter;
     }
 
-    private static void copyOverworldOnly(Path source, Path destination) throws IOException {
-        Files.createDirectories(destination);
-        try (Stream<Path> stream = Files.walk(source)) {
-            for (Path src : (Iterable<Path>) stream::iterator) {
-                Path relative = source.relativize(src);
-                if (relative.toString().isEmpty()) {
-                    continue;
-                }
-                String first = relative.getNameCount() > 0
-                        ? relative.getName(0).toString() : "";
-                if (first.equals("DIM1") || first.equals("DIM-1") || first.startsWith("DIM")
-                        || first.equals("playerdata") || first.equals("advancements")
-                        || first.equals("stats") || first.equals(GENERATED_MARKER)
-                        || first.equals("session.lock")) {
-                    continue;
-                }
-                Path dest = destination.resolve(relative.toString());
-                if (Files.isDirectory(src)) {
-                    Files.createDirectories(dest);
-                } else {
-                    Path parent = dest.getParent();
-                    if (parent != null) {
-                        Files.createDirectories(parent);
-                    }
-                    Files.copy(src, dest, StandardCopyOption.REPLACE_EXISTING,
-                            StandardCopyOption.COPY_ATTRIBUTES);
-                }
-            }
-        }
-    }
-
-    private static void stripPlayerFromLevelDat(Path levelDat, long seed, TemplateGameMode gameMode) throws IOException {
-        // level.dat is GZIP-compressed NBT (readCompressed/writeCompressed),
-        // NOT raw NBT - LonKraft reads it the same way.
-        Path backup = levelDat.resolveSibling(levelDat.getFileName() + ".bak");
-        if (!Files.exists(backup)) {
-            Files.copy(levelDat, backup, StandardCopyOption.COPY_ATTRIBUTES);
-        }
-
-        CompoundTag root;
-        try (InputStream in = Files.newInputStream(levelDat)) {
-            root = NbtIo.readCompressed(in);
-        }
-        CompoundTag data = root.getCompound("Data");
-        data.putLong("RandomSeed", seed);
-        data.putLong("WorldGenSettings_seed", seed);
-        data.remove("Player");
-        data.remove("CustomBosses");
-
-        // Game mode of the new world (Survival default). Hardcore forces the
-        // hardcore flag and Hard difficulty so the world list shows it in red.
+    /** Client game-mode choice -> level.dat settings (same rules as before 1.1.0). */
+    static LevelDatEditor.Mode toMode(TemplateGameMode gameMode) {
         TemplateGameMode mode = gameMode != null ? gameMode : TemplateGameMode.SURVIVAL;
-        if (mode.isHardcore()) {
-            data.putBoolean("hardcore", true);
-            data.putInt("Difficulty", 3); // HARD, forced for hardcore
-            data.putInt("GameType", mode.gameType().getId());
-        } else {
-            data.putBoolean("hardcore", false);
-            data.putInt("GameType", mode.gameType().getId());
-        }
+        // Hardcore forces Hard difficulty so the world list shows it in red.
+        int difficulty = mode.isHardcore() ? 3 : LevelDatEditor.Mode.KEEP_DIFFICULTY;
         // Creative and Spectator get cheats enabled, like the vanilla create screen.
         boolean cheats = mode == TemplateGameMode.CREATIVE || mode == TemplateGameMode.SPECTATOR;
-        data.putBoolean("allowCommands", cheats);
-        root.put("Data", data);
-
-        try (OutputStream out = Files.newOutputStream(levelDat)) {
-            NbtIo.writeCompressed(root, out);
-        }
+        return new LevelDatEditor.Mode(mode.gameType().getId(), mode.isHardcore(), difficulty, cheats);
     }
 
     /**
@@ -270,13 +180,6 @@ public final class WorldTemplateCloner {
     }
 
     public static void deleteRecursively(Path path) throws IOException {
-        if (!Files.exists(path)) {
-            return;
-        }
-        try (Stream<Path> stream = Files.walk(path)) {
-            for (Path p : (Iterable<Path>) stream.sorted(Comparator.reverseOrder())::iterator) {
-                Files.deleteIfExists(p);
-            }
-        }
+        WorldCloner.deleteRecursively(path);
     }
 }

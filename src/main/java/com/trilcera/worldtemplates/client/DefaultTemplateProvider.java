@@ -1,5 +1,6 @@
 package com.trilcera.worldtemplates.client;
 
+import com.trilcera.worldtemplates.common.TemplateInstaller;
 import com.mojang.logging.LogUtils;
 import com.trilcera.worldtemplates.Config;
 import org.slf4j.Logger;

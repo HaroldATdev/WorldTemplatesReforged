@@ -1,4 +1,4 @@
-package com.trilcera.worldtemplates.client;
+package com.trilcera.worldtemplates.common;
 
 import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
