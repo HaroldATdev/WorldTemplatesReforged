@@ -23,13 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bundled one is newer, the installed template is replaced (the previous one is kept
   in `trilcera-template.old`).
 ### Changed
-- **Cleaner bundled template** (version 3): built from the full template (4 regions)
+- **Cleaner bundled template** (version 4): built from the full template (4 regions)
   without hostile mobs, the Ferrous Wroughtnaut, Mythic Mounts and dropped items.
   NPCs, villagers, armor stands, paintings, item frames and farm animals are kept.
   `tools/clean_template.py` rebuilds it.
 - **Terrain blends with the template.** The template chunks are marked so that the
   terrain generated next to them with the new seed blends into their height and
   biomes (the same mechanism Minecraft uses for upgraded worlds), instead of a cliff.
+- **No cut-off structures at the template edge.** Structures (vanilla or from any mod)
+  that would overlap the template area are not started: their pieces inside the
+  template would never be generated. The area is stored in the world as
+  `template.bounds` (older template worlds use the installed template's).
 - The world icon is always resized to 64x64 (also when rebuilding a world or on a
   server), so the template icon shows in the world list.
 

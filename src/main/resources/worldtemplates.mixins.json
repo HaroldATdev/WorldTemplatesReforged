@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.trilcera.worldtemplates.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "worldtemplates.refmap.json",
+  "mixins": [
+    "StructureManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

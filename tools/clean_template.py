@@ -197,19 +197,34 @@ def mark_blending_region(data):
     return write_region(chunks), len(chunks)
 
 
+def chunk_coords(region_name, data):
+    rx, rz = map(int, region_name.split('/')[-1].split('.')[1:3])
+    return [(rx * 32 + k % 32, rz * 32 + k // 32) for k in read_region(data)]
+
+
 def blend(zip_in, zip_out, version):
+    """Marca los chunks para el fundido, escribe template.bounds (rectangulo de chunks del Overworld) y la version."""
     marked = 0
+    coords = []
     tmp = zip_out + '.tmp'
     with zipfile.ZipFile(zip_in) as src, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as dst:
+        top = None
         for info in src.infolist():
             data = src.read(info.filename)
+            top = top or info.filename.split('/')[0]
             if '/region/' in info.filename and info.filename.endswith('.mca') and info.filename.count('/') == 2:
+                coords += chunk_coords(info.filename, data)
                 data, n = mark_blending_region(data); marked += n
             elif info.filename.endswith('/template.version'):
                 data = str(version).encode()
+            elif info.filename.endswith('/template.bounds'):
+                continue
             dst.writestr(info, data)
+        xs = [c[0] for c in coords]; zs = [c[1] for c in coords]
+        bounds = 'minChunkX=%d\nminChunkZ=%d\nmaxChunkX=%d\nmaxChunkZ=%d\n' % (min(xs), min(zs), max(xs), max(zs))
+        dst.writestr(top + '/template.bounds', bounds)
     os.replace(tmp, zip_out)
-    print('chunks marcados:', marked)
+    print('chunks marcados:', marked, '| limites:', bounds.replace(chr(10), ' '))
 
 
 def count_entities_region(data, stats):
