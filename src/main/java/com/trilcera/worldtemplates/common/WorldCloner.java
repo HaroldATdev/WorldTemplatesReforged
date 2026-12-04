@@ -65,7 +65,7 @@ public final class WorldCloner {
                 String first = relative.getNameCount() > 0 ? relative.getName(0).toString() : "";
                 if (first.startsWith("DIM") || first.equals("playerdata") || first.equals("advancements")
                         || first.equals("stats") || first.equals(GENERATED_MARKER)
-                        || first.equals("session.lock")) {
+                        || first.equals("session.lock") || first.equals(TemplateInstaller.VERSION_FILE)) {
                     continue;
                 }
                 Path dest = destination.resolve(relative.toString());

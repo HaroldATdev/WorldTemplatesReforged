@@ -66,6 +66,7 @@ class WorldTemplatesApiTest {
         assertTrue(Files.exists(world.resolve("marker-plantilla")));
         assertTrue(Files.exists(archived.resolve("marker-viejo")));
         assertTrue(archived.startsWith(backups));
+        assertFalse(Files.exists(world.resolve(TemplateInstaller.VERSION_FILE)));
         CompoundTag data = data(world);
         assertNotEquals(TEMPLATE_SEED, data.getCompound("WorldGenSettings").getLong("seed"));
         assertEquals("Mi Mundo", data.getString("LevelName"));

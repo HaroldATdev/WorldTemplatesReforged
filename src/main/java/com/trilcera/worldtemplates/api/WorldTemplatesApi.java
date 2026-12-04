@@ -58,12 +58,31 @@ public final class WorldTemplatesApi {
 
             Files.createDirectories(backupsDir);
             Path archived = uniqueBackup(backupsDir, folderName);
-            Files.move(worldDir, archived);
+            // The world folder itself is not renamed: on Windows another mod can keep a handle on it
+            // after the server stops (seen on a dedicated server), while everything inside can be moved.
+            Files.createDirectories(archived);
             try {
-                Files.move(staging, worldDir);
+                moveChildren(worldDir, archived);
+            } catch (IOException e) {
+                // moveChildren already put everything back: only the empty backup folder is left.
+                try {
+                    Files.deleteIfExists(archived);
+                } catch (IOException ignored) {
+                    // not empty: keep it rather than risk deleting world data
+                }
+                throw e;
+            }
+            try {
+                moveChildren(staging, worldDir);
             } catch (IOException e) {
                 // Put the old world back so nothing is lost.
-                Files.move(archived, worldDir);
+                try {
+                    clearChildren(worldDir);
+                    moveChildren(archived, worldDir);
+                    WorldCloner.deleteRecursively(archived);
+                } catch (IOException restoreError) {
+                    e.addSuppressed(restoreError);
+                }
                 throw e;
             }
             pruneBackups(backupsDir, folderName, keepBackups);
@@ -72,6 +91,41 @@ public final class WorldTemplatesApi {
             return archived;
         } finally {
             WorldCloner.deleteRecursively(staging);
+        }
+    }
+
+    /**
+     * Moves every entry of {@code from} into {@code to}. If one fails, the entries already moved are put
+     * back and the exception is thrown, so {@code from} is left as it was.
+     */
+    private static void moveChildren(Path from, Path to) throws IOException {
+        List<Path> children;
+        try (Stream<Path> s = Files.list(from)) {
+            children = s.toList();
+        }
+        List<Path> moved = new java.util.ArrayList<>();
+        try {
+            for (Path child : children) {
+                Files.move(child, to.resolve(child.getFileName().toString()));
+                moved.add(child);
+            }
+        } catch (IOException e) {
+            for (Path child : moved) {
+                try {
+                    Files.move(to.resolve(child.getFileName().toString()), child);
+                } catch (IOException back) {
+                    e.addSuppressed(back);
+                }
+            }
+            throw e;
+        }
+    }
+
+    private static void clearChildren(Path dir) throws IOException {
+        try (Stream<Path> s = Files.list(dir)) {
+            for (Path child : (Iterable<Path>) s::iterator) {
+                WorldCloner.deleteRecursively(child);
+            }
         }
     }
 
