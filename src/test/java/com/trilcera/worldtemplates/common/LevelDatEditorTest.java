@@ -13,10 +13,10 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class LevelDatEditorTest {
+public class LevelDatEditorTest {
 
     /** level.dat minimo como el de 1.20.1: la semilla vive en Data.WorldGenSettings.seed. */
-    static Path writeLevelDat(Path dir, long seed, boolean hardcore) throws IOException {
+    public static Path writeLevelDat(Path dir, long seed, boolean hardcore) throws IOException {
         CompoundTag wgs = new CompoundTag();
         wgs.putLong("seed", seed);
         CompoundTag data = new CompoundTag();

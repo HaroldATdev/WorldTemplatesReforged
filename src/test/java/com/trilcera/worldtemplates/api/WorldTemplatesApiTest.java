@@ -1,6 +1,6 @@
 package com.trilcera.worldtemplates.api;
 
-import com.trilcera.worldtemplates.common.LevelDatEditor;
+import com.trilcera.worldtemplates.common.TemplateInstaller;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import org.junit.jupiter.api.Test;
@@ -43,12 +43,11 @@ class WorldTemplatesApiTest {
     }
 
     /** gameDir con plantilla instalada y un mundo "Mi Mundo" jugado. */
-    static Path setUp(Path tmp, boolean templateValid) throws IOException {
+    static Path setUp(Path tmp) throws IOException {
         Path template = tmp.resolve("trilcera-template");
-        Files.createDirectories(template);
-        if (templateValid) {
-            writeLevelDat(template, "Plantilla", TEMPLATE_SEED, false);
-        }
+        writeLevelDat(template, "Plantilla", TEMPLATE_SEED, false);
+        Files.writeString(template.resolve(TemplateInstaller.VERSION_FILE),
+                Integer.toString(TemplateInstaller.bundledVersion()));
         Files.writeString(template.resolve("marker-plantilla"), "t");
         Path world = tmp.resolve("saves").resolve("Mi Mundo");
         writeLevelDat(world, "Mi Mundo", 99L, true);
@@ -58,7 +57,7 @@ class WorldTemplatesApiTest {
 
     @Test
     void recreateWorld_replacesWorldAndArchivesOld(@TempDir Path tmp) throws IOException {
-        Path world = setUp(tmp, true);
+        Path world = setUp(tmp);
         Path backups = tmp.resolve("trilcera-backups");
 
         Path archived = WorldTemplatesApi.recreateWorld(tmp, world, backups, 2);
@@ -76,10 +75,12 @@ class WorldTemplatesApiTest {
 
     @Test
     void recreateWorld_failureKeepsOldWorld(@TempDir Path tmp) throws IOException {
-        Path world = setUp(tmp, false);
+        Path world = setUp(tmp);
+        // Un archivo donde deberia ir la carpeta de copias: falla despues de clonar la plantilla.
+        Path backups = tmp.resolve("trilcera-backups");
+        Files.writeString(backups, "no soy una carpeta");
 
-        assertThrows(IOException.class,
-                () -> WorldTemplatesApi.recreateWorld(tmp, world, tmp.resolve("trilcera-backups"), 2));
+        assertThrows(IOException.class, () -> WorldTemplatesApi.recreateWorld(tmp, world, backups, 2));
 
         assertTrue(Files.exists(world.resolve("marker-viejo")));
         try (Stream<Path> s = Files.list(world.getParent())) {
@@ -89,7 +90,7 @@ class WorldTemplatesApiTest {
 
     @Test
     void recreateWorld_keepsOnlyNBackups(@TempDir Path tmp) throws IOException {
-        Path world = setUp(tmp, true);
+        Path world = setUp(tmp);
         Path backups = tmp.resolve("trilcera-backups");
 
         for (int i = 0; i < 3; i++) {
