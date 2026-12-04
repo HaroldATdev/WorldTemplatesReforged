@@ -3,6 +3,7 @@
 Uso:
   python clean_template.py <carpeta_plantilla> <zip_salida> <version>   genera el zip limpio
   python clean_template.py --count <carpeta_o_zip>                      solo cuenta entidades
+  python clean_template.py --blend <zip_entrada> <zip_salida> <version> marca los chunks para fundir el terreno
 
 Sin librerias externas. El zip lleva la plantilla dentro de una carpeta con el nombre de la
 carpeta de origen (igual que el zip anterior) y un archivo template.version.
@@ -180,6 +181,37 @@ def clean_entities_region(data, stats):
     return write_region(chunks)
 
 
+# --- Fundido con el terreno nuevo ---------------------------------------------------------------
+# Con otra semilla, el terreno generado junto a la plantilla no encaja. Minecraft (1.18+) funde el terreno
+# nuevo con los chunks que llevan "blending_data" (lo que usa para los mundos antiguos actualizados):
+# los chunks de al lado se generan acercandose a la altura y los biomas de la plantilla.
+BLENDING = [(3, b'min_section', -4), (3, b'max_section', 20)]
+
+
+def mark_blending_region(data):
+    chunks = read_region(data)
+    for k, (comp, raw, ts) in list(chunks.items()):
+        name, root = read_root(decompress(comp, raw))
+        root = [e for e in root if e[1] != b'blending_data'] + [(10, b'blending_data', list(BLENDING))]
+        chunks[k] = (2, zlib.compress(write_root(name, root)), ts)
+    return write_region(chunks), len(chunks)
+
+
+def blend(zip_in, zip_out, version):
+    marked = 0
+    tmp = zip_out + '.tmp'
+    with zipfile.ZipFile(zip_in) as src, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as dst:
+        for info in src.infolist():
+            data = src.read(info.filename)
+            if '/region/' in info.filename and info.filename.endswith('.mca') and info.filename.count('/') == 2:
+                data, n = mark_blending_region(data); marked += n
+            elif info.filename.endswith('/template.version'):
+                data = str(version).encode()
+            dst.writestr(info, data)
+    os.replace(tmp, zip_out)
+    print('chunks marcados:', marked)
+
+
 def count_entities_region(data, stats):
     for comp, raw, ts in read_region(data).values():
         _, root = read_root(decompress(comp, raw))
@@ -245,7 +277,9 @@ def count(path):
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == '--count':
+    if sys.argv[1] == '--blend':
+        blend(sys.argv[2], sys.argv[3], int(sys.argv[4]))
+    elif sys.argv[1] == '--count':
         count(sys.argv[2])
     else:
         build(sys.argv[1], sys.argv[2], int(sys.argv[3]))
