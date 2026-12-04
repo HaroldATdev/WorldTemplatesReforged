@@ -1,7 +1,7 @@
 # World Templates Reforged
 
 Create your modpack's world from a ready-made template — in one click.
-Forge **1.20.1**, client-side.
+Forge **1.20.1**, client and dedicated server.
 
 A pre-built world (spawn builds, structures, NPCs, datapacks, everything) ships
 inside the mod, and the world selection screen gets a configurable
@@ -38,7 +38,7 @@ The mod jar is produced in `build/libs/`.
 ## Requirements
 
 - Minecraft 1.20.1
-- Forge 47.x (client side)
+- Forge 47.x (client and dedicated server)
 - No dependencies
 
 ## Credits

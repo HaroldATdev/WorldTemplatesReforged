@@ -75,8 +75,10 @@ folder deep. The folder will contain `level.dat` when installed.
 ## ❓ FAQ
 
 **Does it work on servers?**
-It is client-side only — designed for singleplayer world creation. On dedicated
-servers it does nothing.
+Yes. On a dedicated server, if the world folder named in `server.properties`
+does not exist yet, it is created from the template with a new random seed before
+the server loads it. An existing world is never touched. The template is unpacked
+into `<server dir>/trilcera-template/`.
 
 **Where is the template stored?**
 In `<game dir>/trilcera-template/`. Created worlds go to `saves/` like any normal
@@ -91,7 +93,7 @@ No. Everything happens locally on the player's computer.
 ## 🧱 Requirements
 
 - Minecraft **1.20.1**
-- **Forge 47.x** (client side)
+- **Forge 47.x** (client and dedicated server)
 - No dependencies
 
 ## 🙏 Credits

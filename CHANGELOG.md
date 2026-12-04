@@ -5,6 +5,29 @@ All notable changes to **World Templates Reforged** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-04
+### Fixed
+- **New worlds really get a new seed.** The seed was written to `Data.RandomSeed`
+  and `Data.WorldGenSettings_seed`, which Minecraft 1.20.1 ignores, so every world
+  created from the template generated the same terrain. It is now written to
+  `Data.WorldGenSettings.seed`.
+### Added
+- **Dedicated server support.** If the world folder named in `server.properties`
+  (`level-name`) does not exist, it is created from the template with a fresh seed
+  before the server loads it. Existing worlds are never touched.
+- **Public API** `com.trilcera.worldtemplates.api.WorldTemplatesApi.recreateWorld`:
+  archives a world and rebuilds it from the template with a new seed, keeping its
+  folder, name, game mode, difficulty, hardcore and cheats. Used by Trilcera: Endgame
+  for its rebirth cycle. If anything fails the old world stays untouched.
+- **Template versioning.** The template carries a `template.version`; when the
+  bundled one is newer, the installed template is replaced (the previous one is kept
+  in `trilcera-template.old`).
+### Changed
+- **Cleaner bundled template** (version 2): built from the full template (4 regions)
+  without hostile mobs, the Ferrous Wroughtnaut, Mythic Mounts and dropped items.
+  NPCs, villagers, armor stands, paintings, item frames and farm animals are kept.
+  `tools/clean_template.py` rebuilds it.
+
 ## [1.0.8] - 2026-09-18
 ### Fixed
 - **Selector header no longer overlaps itself.** The `Orden` button was drawn at

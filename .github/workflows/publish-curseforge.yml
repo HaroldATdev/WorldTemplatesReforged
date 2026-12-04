@@ -1,0 +1,44 @@
+# Sube a CurseForge el jar adjunto a cada release de GitHub.
+# Requiere el secreto CURSEFORGE_TOKEN (token de API de CurseForge).
+name: Publicar en CurseForge
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la release a subir (p. ej. v1.0.1)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  curseforge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el jar de la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          mkdir dist
+          gh release download "$TAG" -R "${{ github.repository }}" -p "worldtemplates-*.jar" -D dist
+          ls dist
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          gh release view "$TAG" -R "${{ github.repository }}" --json body -q .body > changelog.md
+
+      - name: Subir a CurseForge
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: 1691382
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: dist/worldtemplates-*.jar
+          name: World Templates Reforged ${{ env.VERSION }}
+          version: ${{ env.VERSION }}
+          version-type: release
+          changelog-file: changelog.md
+          loaders: forge
+          game-versions: 1.20.1
+          java: 17
