@@ -43,6 +43,36 @@ public final class WorldCloner {
         }
         Files.writeString(destination.resolve(GENERATED_MARKER), Long.toString(seed),
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+        fitIcon(destination.resolve("icon.png"));
+    }
+
+    /**
+     * La lista de mundos solo acepta un icon.png de 64x64 (si no, lo descarta y no muestra icono). Se reduce
+     * con java.awt (sin clases de cliente: sirve tambien en el servidor dedicado). Si falla, se deja tal cual.
+     */
+    static void fitIcon(Path icon) {
+        if (!Files.isRegularFile(icon)) {
+            return;
+        }
+        try {
+            java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(icon.toFile());
+            if (src == null || (src.getWidth() == 64 && src.getHeight() == 64)) {
+                return;
+            }
+            java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g = out.createGraphics();
+            try {
+                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+                g.drawImage(src, 0, 0, 64, 64, null);
+            } finally {
+                g.dispose();
+            }
+            javax.imageio.ImageIO.write(out, "png", icon.toFile());
+        } catch (Exception | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger(WorldCloner.class)
+                    .warn("[Trilcera Templates] Could not resize world icon {}: {}", icon, e.toString());
+        }
     }
 
     public static synchronized long newSeed() {

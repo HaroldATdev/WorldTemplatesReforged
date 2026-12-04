@@ -199,4 +199,16 @@ class WorldTemplatesApiTest {
         assertFalse(Files.exists(archived));
         assertFalse(Files.exists(saves.resolve(".w.recreating.journal")));
     }
+
+    /** La lista de mundos solo acepta iconos de 64x64: el de la plantilla (128x128) se reduce. */
+    @Test
+    void recreateWorld_iconIsResizedTo64(@TempDir Path tmp) throws IOException {
+        Path world = setUp(tmp);
+        java.awt.image.BufferedImage big = new java.awt.image.BufferedImage(128, 128, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        javax.imageio.ImageIO.write(big, "png", tmp.resolve("trilcera-template").resolve("icon.png").toFile());
+        WorldTemplatesApi.recreateWorld(tmp, world, tmp.resolve("trilcera-backups"), 2);
+        java.awt.image.BufferedImage icon = javax.imageio.ImageIO.read(world.resolve("icon.png").toFile());
+        assertEquals(64, icon.getWidth());
+        assertEquals(64, icon.getHeight());
+    }
 }
