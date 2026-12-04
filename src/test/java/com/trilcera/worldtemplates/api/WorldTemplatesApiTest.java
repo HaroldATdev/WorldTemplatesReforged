@@ -102,4 +102,101 @@ class WorldTemplatesApiTest {
             assertEquals(2, s.count());
         }
     }
+
+    /** El llamador escribe datos en el mundo nuevo antes del cambio (registro de renacimientos). */
+    @Test
+    void recreateWorld_hookWritesIntoNewWorld(@TempDir Path tmp) throws IOException {
+        Path world = setUp(tmp);
+        WorldTemplatesApi.recreateWorld(tmp, world, tmp.resolve("trilcera-backups"), 2,
+                staging -> Files.writeString(staging.resolve("llevado.json"), "{}"));
+        assertTrue(Files.exists(world.resolve("llevado.json")));
+        assertTrue(Files.exists(world.resolve("marker-plantilla")));
+    }
+
+    /** Si el hook falla, el mundo viejo queda intacto. */
+    @Test
+    void recreateWorld_hookFailureKeepsOldWorld(@TempDir Path tmp) throws IOException {
+        Path world = setUp(tmp);
+        assertThrows(IOException.class, () -> WorldTemplatesApi.recreateWorld(tmp, world,
+                tmp.resolve("trilcera-backups"), 2, staging -> { throw new IOException("x"); }));
+        assertTrue(Files.exists(world.resolve("marker-viejo")));
+    }
+
+    /** Borrar copias viejas es lo ultimo y no debe fallar el reinicio: el mundo nuevo ya esta puesto. */
+    @Test
+    void recreateWorld_pruneFailureDoesNotThrow(@TempDir Path tmp) throws IOException {
+        Path world = setUp(tmp);
+        Path backups = tmp.resolve("trilcera-backups");
+        Path old = backups.resolve("Mi Mundo-20200101-000000");
+        Files.createDirectories(old);
+        Path held = old.resolve("abierto.dat");
+        Files.writeString(held, "x");
+        Files.setLastModifiedTime(old, java.nio.file.attribute.FileTime.fromMillis(0));
+        old.toFile().setWritable(false);
+        held.toFile().setWritable(false);
+        try (InputStream in = Files.newInputStream(held)) {
+            WorldTemplatesApi.recreateWorld(tmp, world, backups, 1);
+        } finally {
+            held.toFile().setWritable(true);
+            old.toFile().setWritable(true);
+        }
+        assertTrue(Files.exists(world.resolve("marker-plantilla")));
+    }
+
+    /** Las copias de "Mi Mundo-2" no son de "Mi Mundo". */
+    @Test
+    void recreateWorld_pruneKeepsOtherWorldsBackups(@TempDir Path tmp) throws IOException {
+        Path world = setUp(tmp);
+        Path backups = tmp.resolve("trilcera-backups");
+        Path other = backups.resolve("Mi Mundo-2-20200101-000000");
+        Files.createDirectories(other);
+        Files.setLastModifiedTime(other, java.nio.file.attribute.FileTime.fromMillis(0));
+        WorldTemplatesApi.recreateWorld(tmp, world, backups, 1);
+        assertTrue(Files.exists(other));
+    }
+
+    /** Corte a mitad de poner el mundo nuevo: al arrancar se termina de ponerlo. */
+    @Test
+    void recoverInterrupted_finishesInstall(@TempDir Path tmp) throws IOException {
+        Path saves = tmp.resolve("saves");
+        Path world = saves.resolve("w");
+        Path staging = saves.resolve(".w.recreating");
+        Path archived = tmp.resolve("trilcera-backups").resolve("w-1");
+        Files.createDirectories(world);
+        Files.writeString(world.resolve("level.dat"), "nuevo");
+        Files.createDirectories(staging.resolve("region"));
+        Files.writeString(staging.resolve("region").resolve("r.mca"), "nuevo");
+        Files.createDirectories(archived);
+        Files.writeString(archived.resolve("level.dat"), "viejo");
+        Files.writeString(saves.resolve(".w.recreating.journal"), "phase=install\narchived=" + archived.toAbsolutePath().toString().replace('\\', '/') + "\n");
+
+        assertEquals(1, WorldTemplatesApi.recoverInterrupted(saves));
+        assertEquals("nuevo", Files.readString(world.resolve("region").resolve("r.mca")));
+        assertFalse(Files.exists(staging));
+        assertFalse(Files.exists(saves.resolve(".w.recreating.journal")));
+        assertEquals("viejo", Files.readString(archived.resolve("level.dat")));
+    }
+
+    /** Corte a mitad de archivar el mundo viejo: al arrancar se devuelve todo a su sitio. */
+    @Test
+    void recoverInterrupted_rollsBackArchive(@TempDir Path tmp) throws IOException {
+        Path saves = tmp.resolve("saves");
+        Path world = saves.resolve("w");
+        Path staging = saves.resolve(".w.recreating");
+        Path archived = tmp.resolve("trilcera-backups").resolve("w-1");
+        Files.createDirectories(world.resolve("region"));
+        Files.writeString(world.resolve("region").resolve("r.mca"), "viejo");
+        Files.createDirectories(archived);
+        Files.writeString(archived.resolve("level.dat"), "viejo");
+        Files.createDirectories(staging);
+        Files.writeString(staging.resolve("level.dat"), "nuevo");
+        Files.writeString(saves.resolve(".w.recreating.journal"), "phase=archive\narchived=" + archived.toAbsolutePath().toString().replace('\\', '/') + "\n");
+
+        assertEquals(1, WorldTemplatesApi.recoverInterrupted(saves));
+        assertEquals("viejo", Files.readString(world.resolve("level.dat")));
+        assertEquals("viejo", Files.readString(world.resolve("region").resolve("r.mca")));
+        assertFalse(Files.exists(staging));
+        assertFalse(Files.exists(archived));
+        assertFalse(Files.exists(saves.resolve(".w.recreating.journal")));
+    }
 }

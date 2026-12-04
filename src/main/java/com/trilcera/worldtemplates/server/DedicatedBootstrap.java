@@ -26,6 +26,8 @@ public final class DedicatedBootstrap {
     /** @return true if a world was created */
     public static boolean createWorldIfMissing(Path serverDir) throws IOException {
         Path worldDir = serverDir.resolve(levelName(serverDir));
+        // A recreation cut off by a crash or power loss is finished or undone first.
+        com.trilcera.worldtemplates.api.WorldTemplatesApi.recoverInterrupted(worldDir.toAbsolutePath().getParent());
         if (Files.exists(worldDir)) {
             return false;
         }

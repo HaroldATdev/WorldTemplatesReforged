@@ -25,6 +25,12 @@ public class WorldTemplates {
         }
 
         Config.register();
+        try {
+            // A world recreation cut off by a crash or power loss is finished or undone before any world loads.
+            com.trilcera.worldtemplates.api.WorldTemplatesApi.recoverInterrupted(FMLPaths.GAMEDIR.get().resolve("saves"));
+        } catch (Exception e) {
+            LOGGER.error("[Trilcera Templates] Could not repair an interrupted world recreation", e);
+        }
         LOGGER.info("World Templates Reforged initialized!");
         LOGGER.info("Button text: {}", Config.INSTANCE.buttonText.get());
         // Client-only classes live in WorldTemplatesClientSetup so a dedicated server never loads them.
