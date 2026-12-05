@@ -31,3 +31,5 @@ forge*changelog.txt
 logs
 *.log
 
+
+__pycache__/
