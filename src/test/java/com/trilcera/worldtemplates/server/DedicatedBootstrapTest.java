@@ -1,5 +1,6 @@
 package com.trilcera.worldtemplates.server;
 
+import com.trilcera.worldtemplates.common.LevelDatEditor;
 import com.trilcera.worldtemplates.common.LevelDatEditorTest;
 import com.trilcera.worldtemplates.common.TemplateInstaller;
 import org.junit.jupiter.api.Test;
@@ -51,5 +52,32 @@ class DedicatedBootstrapTest {
 
         assertTrue(Files.exists(serverDir.resolve("world").resolve("marker-mio")));
         assertFalse(Files.exists(serverDir.resolve("world").resolve("marker-plantilla")));
+    }
+
+    /** El primer mundo toma de server.properties el hardcore, el modo de juego y la dificultad. */
+    @Test
+    void createWorldIfMissing_usesModeFromProperties(@TempDir Path serverDir) throws IOException {
+        template(serverDir);
+        Files.writeString(serverDir.resolve("server.properties"), "hardcore=true\ngamemode=adventure\ndifficulty=easy\n");
+
+        assertTrue(DedicatedBootstrap.createWorldIfMissing(serverDir));
+
+        LevelDatEditor.Mode mode = LevelDatEditor.readMode(serverDir.resolve("world").resolve("level.dat"));
+        assertTrue(mode.hardcore());
+        assertEquals(2, mode.gameType());
+        assertEquals(3, mode.difficulty()); // hardcore siempre es dificil
+    }
+
+    @Test
+    void modeFromProperties_acceptsNamesAndNumbers() {
+        java.util.Properties p = new java.util.Properties();
+        p.setProperty("gamemode", "1");
+        p.setProperty("difficulty", "peaceful");
+        LevelDatEditor.Mode mode = DedicatedBootstrap.modeFromProperties(p);
+        assertFalse(mode.hardcore());
+        assertEquals(1, mode.gameType());
+        assertEquals(0, mode.difficulty());
+        assertEquals(new LevelDatEditor.Mode(0, false, 1, false), // como Minecraft: supervivencia, facil
+                DedicatedBootstrap.modeFromProperties(new java.util.Properties()));
     }
 }

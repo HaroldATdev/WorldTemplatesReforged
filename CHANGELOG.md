@@ -5,6 +5,17 @@ All notable changes to **World Templates Reforged** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-05
+### Fixed
+- **Dedicated servers: the first world respects `server.properties`.** Minecraft only reads `hardcore`
+  when it creates `level.dat` itself, so a hardcore server started in a non-hardcore world. The world
+  created from the template now takes `hardcore`, `gamemode` and `difficulty` from `server.properties`.
+
+### Notes
+- `recreateWorld` moves the old world into the backups folder: keep that folder on the same drive or
+  volume as the world (in Docker, inside the same mounted volume), or the move fails and the world is
+  left as it was.
+
 ## [1.1.0] - 2026-12-04
 ### Fixed
 - **New worlds really get a new seed.** The seed was written to `Data.RandomSeed`
